@@ -205,24 +205,36 @@ Manual workflow runs support:
 
 All deployments use the `homelab` project name and `homelab-configs/.env`.
 
-The runner is defined in `active/github-runner.yaml` and registers against
-`https://github.com/LucUrlings/homelab` with the `homelab` label by default. Before
-the first deployment, add a fine-grained GitHub token restricted to that
+The runner pool is defined in `active/github-runner.yaml`. It starts two
+repository-scoped runners, each with a unique runner name, work volume, private
+network, and Docker-in-Docker daemon, so two jobs can execute
+concurrently without access to the host Docker socket. Configure the repository,
+name prefix, and labels with `GITHUB_RUNNER_REPO_URL`, `GITHUB_RUNNER_NAME`, and
+`GITHUB_RUNNER_LABELS`. The nested Docker image can be overridden with
+`GITHUB_RUNNER_DOCKER_IMAGE`.
+
+For repository scope, add a fine-grained GitHub token restricted to the target
 repository with **Administration: read and write** to
 `GITHUB_RUNNER_ACCESS_TOKEN` in `homelab-configs/.env`. A classic token instead
 needs the `repo` scope. The token obtains short-lived registration tokens and
-must remain available whenever the container is recreated.
+must remain available whenever a replica is recreated.
+
+To share the pool across repositories in an organization, set
+`GITHUB_RUNNER_SCOPE=org` and `GITHUB_RUNNER_ORG_NAME` to the organization name.
+The fine-grained token then needs the organization's **Self-hosted runners: read
+and write** permission; `GITHUB_RUNNER_REPO_URL` is ignored in organization
+scope.
 
 Bootstrap or deliberately upgrade the runner from the host, not from a job
 running on the runner itself:
 
 ```bash
-docker compose --project-name homelab --env-file homelab-configs/.env -f docker-compose.core.yaml pull github-runner
-docker compose --project-name homelab --env-file homelab-configs/.env -f docker-compose.core.yaml up -d github-runner
+docker compose --project-name homelab --env-file homelab-configs/.env -f docker-compose.core.yaml pull github-runner-1 github-runner-2 github-runner-docker-1 github-runner-docker-2
+docker compose --project-name homelab --env-file homelab-configs/.env -f docker-compose.core.yaml up -d github-runner-1 github-runner-2
 ```
 
-Automated deployments and Watchtower exclude this container so an update does
-not terminate its own in-progress deployment job.
+Automated deployments and Watchtower exclude these containers so an update
+does not terminate an in-progress runner job.
 
 ## Inactive Stacks
 
@@ -273,7 +285,10 @@ The `inactive/` directory also contains older parked and experimental definition
 
 - Watchtower mounts `/var/run/docker.sock` directly and can update or restart any container.
 
-- The GitHub Actions runner also mounts `/var/run/docker.sock` and the homelab checkout read-write. Only run trusted workflows on it, and keep pull-request workflows from untrusted forks off this runner.
+- Each GitHub Actions runner uses a dedicated TLS-enabled Docker-in-Docker
+  sidecar and has no host filesystem or Docker socket mount. The sidecars use
+  `privileged` mode, so untrusted public pull request workflows should still be
+  kept off these runners.
 
 - Use a narrowly scoped Cloudflare DNS token for certificate issuance.
 

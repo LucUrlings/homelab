@@ -1,32 +1,115 @@
+x-github-runner-environment: &github-runner-environment
+  ACCESS_TOKEN: ${GITHUB_RUNNER_ACCESS_TOKEN:?Set GITHUB_RUNNER_ACCESS_TOKEN in your env file}
+  DISABLE_AUTO_UPDATE: "true"
+  LABELS: ${GITHUB_RUNNER_LABELS:-homelab}
+  ORG_NAME: ${GITHUB_RUNNER_ORG_NAME:-}
+  RUNNER_SCOPE: ${GITHUB_RUNNER_SCOPE:-repo}
+  TZ: ${TZ:-Etc/UTC}
+
+x-github-runner: &github-runner
+  image: ${GITHUB_RUNNER_IMAGE:-myoung34/github-runner:ubuntu-resolute}
+  pull_policy: always
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 2m
+  mem_reservation: 512m
+  mem_limit: 3g
+  pids_limit: 512
+  security_opt:
+    - no-new-privileges:true
+  labels:
+    - "traefik.enable=false"
+    - "com.centurylinklabs.watchtower.enable=false"
+
+x-github-runner-docker: &github-runner-docker
+  image: ${GITHUB_RUNNER_DOCKER_IMAGE:-docker:29-dind}
+  pull_policy: always
+  privileged: true
+  restart: unless-stopped
+  init: true
+  stop_grace_period: 60s
+  mem_reservation: 512m
+  mem_limit: 3g
+  pids_limit: 1024
+  environment:
+    DOCKER_TLS_CERTDIR: /certs
+  healthcheck:
+    test: ["CMD", "docker", "--host=unix:///var/run/docker.sock", "info"]
+    interval: 5s
+    timeout: 5s
+    retries: 24
+    start_period: 20s
+  labels:
+    - "traefik.enable=false"
+    - "com.centurylinklabs.watchtower.enable=false"
+
 services:
-  github-runner:
-    image: ${GITHUB_RUNNER_IMAGE:-myoung34/github-runner:ubuntu-resolute}
-    container_name: github-runner
-    hostname: ${GITHUB_RUNNER_NAME:-homelab}
-    pull_policy: always
-    restart: unless-stopped
-    init: true
-    stop_grace_period: 2m
-    cpus: 2.0
-    mem_reservation: 512m
-    mem_limit: 4g
-    pids_limit: 512
-    environment:
-      ACCESS_TOKEN: ${GITHUB_RUNNER_ACCESS_TOKEN:?Set GITHUB_RUNNER_ACCESS_TOKEN in your env file}
-      DISABLE_AUTO_UPDATE: "true"
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: safe.directory
-      GIT_CONFIG_VALUE_0: /home/luc/docker/homelab
-      LABELS: ${GITHUB_RUNNER_LABELS:-homelab}
-      REPO_URL: ${GITHUB_RUNNER_REPO_URL:-https://github.com/LucUrlings/homelab}
-      RUNNER_NAME: ${GITHUB_RUNNER_NAME:-homelab}
-      RUNNER_SCOPE: repo
-      RUNNER_WORKDIR: /tmp/runner/work
-      TZ: ${TZ:-Etc/UTC}
+  github-runner-docker-1:
+    <<: *github-runner-docker
+    hostname: github-runner-docker-1
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${USERDIR:?Set USERDIR}/docker/homelab:/home/luc/docker/homelab
-    labels:
-      - "traefik.enable=false"
-      # Updating the runner from inside its own job interrupts that job.
-      - "com.centurylinklabs.watchtower.enable=false"
+      - github-runner-1-docker-data:/var/lib/docker
+      - github-runner-1-docker-ca:/certs/ca
+      - github-runner-1-docker-client:/certs/client
+      - github-runner-1-work:/tmp/runner/work
+    networks:
+      - github-runner-1-network
+
+  github-runner-1:
+    <<: *github-runner
+    environment:
+      <<: *github-runner-environment
+      DOCKER_HOST: tcp://localhost:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      RUNNER_NAME: ${GITHUB_RUNNER_NAME:-homelab}-1
+      RUNNER_WORKDIR: /tmp/runner/work
+    volumes:
+      - github-runner-1-docker-client:/certs/client:ro
+      - github-runner-1-work:/tmp/runner/work
+    network_mode: service:github-runner-docker-1
+    depends_on:
+      github-runner-docker-1:
+        condition: service_healthy
+
+  github-runner-docker-2:
+    <<: *github-runner-docker
+    hostname: github-runner-docker-2
+    volumes:
+      - github-runner-2-docker-data:/var/lib/docker
+      - github-runner-2-docker-ca:/certs/ca
+      - github-runner-2-docker-client:/certs/client
+      - github-runner-2-work:/tmp/runner/work
+    networks:
+      - github-runner-2-network
+
+  github-runner-2:
+    <<: *github-runner
+    environment:
+      <<: *github-runner-environment
+      DOCKER_HOST: tcp://localhost:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+      RUNNER_NAME: ${GITHUB_RUNNER_NAME:-homelab}-2
+      RUNNER_WORKDIR: /tmp/runner/work
+    volumes:
+      - github-runner-2-docker-client:/certs/client:ro
+      - github-runner-2-work:/tmp/runner/work
+    network_mode: service:github-runner-docker-2
+    depends_on:
+      github-runner-docker-2:
+        condition: service_healthy
+
+networks:
+  github-runner-1-network:
+  github-runner-2-network:
+
+volumes:
+  github-runner-1-docker-ca:
+  github-runner-1-docker-client:
+  github-runner-1-docker-data:
+  github-runner-1-work:
+  github-runner-2-docker-ca:
+  github-runner-2-docker-client:
+  github-runner-2-docker-data:
+  github-runner-2-work:
