@@ -63,7 +63,7 @@ services:
       DATABASE_PASSWORD: password
       DATABASE_NAME: dawarich_development
       MIN_MINUTES_SPENT_IN_CITY: 60
-      APPLICATION_HOSTS: dawarich.lucurlings.nl
+      APPLICATION_HOSTS: dawarich.$DOMAINNAME
       TIME_ZONE: $TZ
       APPLICATION_PROTOCOL: http
       PROMETHEUS_EXPORTER_ENABLED: "false"

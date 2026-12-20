@@ -5,7 +5,7 @@ services:
     networks:
       - t3_proxy
     environment:
-      - OLLAMA_BASE_URL=https://ollama.lucurlings.nl
+      - OLLAMA_BASE_URL=https://ollama.$DOMAINNAME
     volumes:
       - ${INTERNALDIR}/ollama:/app/backend/data
     restart: unless-stopped

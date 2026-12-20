@@ -27,7 +27,7 @@ services:
     container_name: kitchenowl_back
     environment:
       - JWT_SECRET_KEY=$KITCHENOWL_JWT
-      - FRONT_URL=https://kitchenowl.lucurlings.nl
+      - FRONT_URL=https://kitchenowl.$DOMAINNAME
     volumes:
       - $DOCKERDIR/appdata/kitchenowl:/data
     networks:

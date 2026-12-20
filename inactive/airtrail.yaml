@@ -7,7 +7,7 @@ services:
       POSTGRES_DB: ${AIRTRAIL_DB_DATABASE_NAME}
       POSTGRES_USER: ${AIRTRAIL_DB_USERNAME}
       POSTGRES_PASSWORD: ${AIRTRAIL_DB_PASSWORD}
-      ORIGIN: https://airtrail.lucurlings.nl
+      ORIGIN: https://airtrail.$DOMAINNAME
 #      DB_URL: ${AIRTRAIL_DB_URL}
 #      DB_PASSWORD: ${AIRTRAIL_DB_PASSWORD}
 #      DB_DATABASE_NAME: ${AIRTRAIL_DB_DATABASE_NAME}
@@ -26,7 +26,7 @@ services:
     image: johly/airtrail:latest
     restart: always
     environment:
-      ORIGIN: https://airtrail.lucurlings.nl
+      ORIGIN: https://airtrail.$DOMAINNAME
       DB_URL: ${AIRTRAIL_DB_URL}
       DB_PASSWORD: ${AIRTRAIL_DB_PASSWORD}
       DB_DATABASE_NAME: ${AIRTRAIL_DB_DATABASE_NAME}

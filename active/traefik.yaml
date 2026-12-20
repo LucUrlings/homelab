@@ -49,14 +49,11 @@ services:
       - --entrypoints.websecure.http.tls.certresolver=dns-cloudflare
       - --entrypoints.websecure.http.tls.domains[0].main=$DOMAINNAME
       - --entrypoints.websecure.http.tls.domains[0].sans=*.$DOMAINNAME
-      # - --entrypoints.websecure.http.tls.domains[1].main=$DOMAINNAME
-      # - --entrypoints.websecure.http.tls.domains[1].sans=*.$DOMAINNAME
-      # - --entrypoints.websecure.http.tls.domains[2].main=$DOMAINNAME_2 # Pulls main cert for third domain
-      # - --entrypoints.websecure.http.tls.domains[2].sans=*.$DOMAINNAME_2 # Pulls wildcard cert for third domain
+      - --entrypoints.websecure.http.tls.domains[1].main=oauth.${OAUTH_COOKIE_DOMAIN:?Set OAUTH_COOKIE_DOMAIN}
       - --providers.file.directory=/rules # Load dynamic configuration from one or more .toml or .yml files in a directory
       - --providers.file.watch=true # Only works on top level files in the rules folder
       # - --certificatesResolvers.dns-cloudflare.acme.caServer=https://acme-staging-v02.api.letsencrypt.org/directory # LetsEncrypt Staging Server - uncomment when testing
-      - --certificatesResolvers.dns-cloudflare.acme.storage=/acme.json
+      - --certificatesResolvers.dns-cloudflare.acme.storage=/acme/acme.json
       - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.provider=cloudflare
       - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.resolvers=1.1.1.1:53,1.0.0.1:53
       - --certificatesResolvers.dns-cloudflare.acme.dnsChallenge.delayBeforeCheck=90 # To delay DNS check and reduce LE hitrate
@@ -100,7 +97,8 @@ services:
     volumes:
       - $DOCKERDIR/appdata/traefik3/rules:/rules # Dynamic File Provider directory
       # - /var/run/docker.sock:/var/run/docker.sock:ro # Enable if not using Socket Proxy
-      - $DOCKERDIR/appdata/traefik3/acme/acme.json:/acme.json # Certs File
+      # Isolate renewals from certificates issued for previous domains.
+      - $DOCKERDIR/appdata/traefik3/acme/${DOMAINNAME:?Set DOMAINNAME}:/acme
       - $DOCKERDIR/logs/traefik:/logs # Traefik logs
       # - $DOCKERDIR/appdata/traefik3/traefik.yaml:/etc/traefik/traefik.yaml
     environment:

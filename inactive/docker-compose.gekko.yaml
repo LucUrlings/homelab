@@ -12,7 +12,7 @@ services:
       - t3_proxy
       - socket_proxy
     environment:
-      - HOST=gekko.lucurlings.nl
+      - HOST=gekko.$DOMAINNAME
       - USE_SSL=1
       - PORT=443
     # ports: # you can comment this out when using the nginx frontend

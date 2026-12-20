@@ -40,7 +40,7 @@ Both use the Compose project name `homelab`. Service definitions live in `active
 | --- | --- | --- | --- |
 | `socket-proxy.yaml` | Docker Socket Proxy | Restricted Docker API for Traefik and Portainer | Host port `2375` |
 | `traefik.yaml` | Traefik | HTTPS ingress, TLS, dashboard, and Minecraft TCP routing | Ports `80`, `443`, `25565`; `traefik.$DOMAINNAME` |
-| `oauth.yaml` | Traefik Forward Auth | Google OAuth middleware backend | `oauth.$DOMAINNAME` |
+| `oauth.yaml` | Traefik Forward Auth | Google OAuth middleware backend | `oauth.$OAUTH_COOKIE_DOMAIN` |
 | `adguard.yaml` | AdGuard Home | LAN DNS filtering | Ports `53/tcp`, `53/udp`, `3000` |
 | `ddclient.yaml` | ddclient | Dynamic DNS updates | No UI |
 | `gatus.yaml` | Gatus | Availability monitoring and status page | `gatus.$DOMAINNAME`, `status.$DOMAINNAME` |
@@ -89,7 +89,7 @@ The deployed environment file is `homelab-configs/.env`; `.env.example` is the r
 
 - Host identity and paths: `PUID`, `PGID`, `TZ`, `USERDIR`, `DOCKERDIR`, `DATADIR`, `INTERNALDIR`, `SECRETSDIR`.
 
-- Routing: `DOMAINNAME`, `CLOUDFLARE_IPS`, `LOCAL_IPS`, and `TRAEFIK_AUTH_BYPASS_KEY`.
+- Routing: `DOMAINNAME`, `OAUTH_COOKIE_DOMAIN`, `CLOUDFLARE_IPS`, `LOCAL_IPS`, and `TRAEFIK_AUTH_BYPASS_KEY`.
 
 - Service-specific credentials and settings for Time Machine, Aveon, Bugsink, Umami, Watch Watchtower, Agent Devstation, and rclone.
 
@@ -112,6 +112,33 @@ The core model declares these files from `$SECRETSDIR`:
 | `guac_mysql_password` | Reserved for Guacamole |
 
 Keep the environment file, app-specific environment files, and `$SECRETSDIR` out of version control.
+
+### DNS and Google sign-in on the old host
+
+Set `DOMAINNAME=old.lucurlings.nl` and `OAUTH_COOKIE_DOMAIN=lucurlings.nl` in
+`homelab-configs/.env`. The website uses `old.lucurlings.nl` and applications
+use names such as `jellyfin.old.lucurlings.nl`. The Google redirect URI stays
+`https://oauth.lucurlings.nl/_oauth`. The authentication cookie is shared
+with the parent domain and all its subdomains, including the new setup.
+
+Keep these DNS-only records in the `lucurlings.nl` Cloudflare zone.
+
+| Name | Type | Target |
+| --- | --- | --- |
+| `old` | A | This host's public IPv4 address, maintained by ddclient |
+| `*.old` | CNAME | `old.lucurlings.nl` |
+| `oauth` | CNAME | `old.lucurlings.nl` |
+
+In `$DOCKERDIR/appdata/ddclient/ddclient.conf`, keep `zone=lucurlings.nl`
+and set the sole hostname line to `old.lucurlings.nl`. Restart ddclient
+after editing this file. Changing the Compose environment alone does not
+change the DNS updater.
+
+Traefik stores certificates in `$DOCKERDIR/appdata/traefik3/acme/$DOMAINNAME/acme.json`.
+This keeps the previous apex and wildcard certificates out of this host's
+renewal list. On restore, also check the untracked Traefik rules, Gatus
+endpoints, Jellyfin published URL, Seerr server address and SABnzbd host
+whitelist under `$DOCKERDIR/appdata`.
 
 ## Operations
 
